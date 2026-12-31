@@ -70,5 +70,34 @@ export const ownerActivityEvents = mysqlTable("owner_activity_events", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [index("owner_activity_owner_idx").on(table.ownerId), index("owner_activity_restaurant_idx").on(table.restaurantId), index("owner_activity_created_idx").on(table.createdAt)]);
 
+
+export const customerOrders = mysqlTable("customerOrders", {
+  id: int("id").autoincrement().primaryKey(),
+  publicId: varchar("publicId", { length: 24 }).notNull().unique(),
+  restaurantId: int("restaurantId").notNull().references(() => restaurants.id, { onDelete: "cascade" }),
+  customerName: varchar("customerName", { length: 100 }).notNull(),
+  phone: varchar("phone", { length: 20 }).notNull(),
+  deliveryAddress: text("deliveryAddress").notNull(),
+  deliveryType: mysqlEnum("deliveryType", ["DELIVERY", "TAKEAWAY"]).notNull(),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  deliveryFee: decimal("deliveryFee", { precision: 10, scale: 2 }).notNull().default("0.00"),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  status: mysqlEnum("status", ["PLACED", "ACCEPTED", "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]).notNull().default("PLACED"),
+  paymentStatus: mysqlEnum("paymentStatus", ["PAY_ON_DELIVERY", "PAID"]).notNull().default("PAY_ON_DELIVERY"),
+  riderName: varchar("riderName", { length: 100 }),
+  riderPhone: varchar("riderPhone", { length: 20 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [index("orders_restaurant_idx").on(table.restaurantId), index("orders_status_idx").on(table.status), index("orders_created_idx").on(table.createdAt)]);
+
+export const customerOrderItems = mysqlTable("customerOrderItems", {
+  id: int("id").autoincrement().primaryKey(),
+  orderId: int("orderId").notNull().references(() => customerOrders.id, { onDelete: "cascade" }),
+  menuItemId: int("menuItemId").notNull(),
+  itemName: varchar("itemName", { length: 80 }).notNull(),
+  unitPrice: decimal("unitPrice", { precision: 10, scale: 2 }).notNull(),
+  quantity: int("quantity").notNull(),
+}, table => [index("order_items_order_idx").on(table.orderId)]);
+
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
