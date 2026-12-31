@@ -5,7 +5,7 @@ import { useRoute } from "wouter";
 import { toast } from "sonner";
 import { PackageCheck, RefreshCw } from "lucide-react";
 
-const money = (value: number) => "₹" + value.toFixed(2).replace(/\\.00$/, "");
+const money = (value: number) => "₹" + value.toFixed(2).replace(/\.00$/, "");
 const nextStatus = (status: string) => status === "PLACED" ? "ACCEPTED" : status === "ACCEPTED" ? "PREPARING" : status === "PREPARING" ? "READY" : status === "OUT_FOR_DELIVERY" ? "DELIVERED" : null;
 
 export default function Orders() {
