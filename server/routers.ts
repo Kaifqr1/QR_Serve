@@ -83,6 +83,17 @@ async function database() {
   return db;
 }
 
+let orderTablesReady: Promise<void> | null = null;
+async function ensureOrderTables(db: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
+  if (!orderTablesReady) {
+    orderTablesReady = (async () => {
+      await db.execute(sql.raw("CREATE TABLE IF NOT EXISTS customerOrders (id int NOT NULL AUTO_INCREMENT PRIMARY KEY, publicId varchar(24) NOT NULL UNIQUE, restaurantId int NOT NULL, customerName varchar(100) NOT NULL, phone varchar(20) NOT NULL, deliveryAddress text NOT NULL, deliveryType enum('DELIVERY','TAKEAWAY') NOT NULL, subtotal decimal(10,2) NOT NULL, deliveryFee decimal(10,2) NOT NULL DEFAULT 0.00, total decimal(10,2) NOT NULL, status enum('PLACED','ACCEPTED','PREPARING','READY','OUT_FOR_DELIVERY','DELIVERED','CANCELLED') NOT NULL DEFAULT 'PLACED', paymentStatus enum('PAY_ON_DELIVERY','PAID') NOT NULL DEFAULT 'PAY_ON_DELIVERY', riderName varchar(100), riderPhone varchar(20), createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, KEY orders_restaurant_idx (restaurantId), KEY orders_status_idx (status), KEY orders_created_idx (createdAt)) ENGINE=InnoDB"));
+      await db.execute(sql.raw("CREATE TABLE IF NOT EXISTS customerOrderItems (id int NOT NULL AUTO_INCREMENT PRIMARY KEY, orderId int NOT NULL, menuItemId int NOT NULL, itemName varchar(80) NOT NULL, unitPrice decimal(10,2) NOT NULL, quantity int NOT NULL, KEY order_items_order_idx (orderId)) ENGINE=InnoDB"));
+    })().catch(error => { orderTablesReady = null; throw error; });
+  }
+  await orderTablesReady;
+}
+
 let ownerActivityStorageReady: Promise<void> | null = null;
 
 function ensureOwnerActivityStorage(
@@ -887,7 +898,7 @@ export const appRouter = router({
       .input(z.object({
         slug: z.string().trim().min(1).max(120),
         customerName: z.string().trim().min(2).max(100),
-        phone: z.string().trim().regex(/^[0-9+()\\-\\s]{8,20}$/),
+        phone: z.string().trim().regex(/^[0-9+() -]{8,20}$/),
         deliveryAddress: z.string().trim().min(5).max(500),
         deliveryType: z.enum(["DELIVERY", "TAKEAWAY"]),
         items: z.array(z.object({
@@ -897,6 +908,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ input }) => {
         const db = await database();
+        await ensureOrderTables(db);
         const venue = await db.select({ id: restaurants.id })
           .from(restaurants).where(eq(restaurants.slug, input.slug)).limit(1);
         if (!venue[0]) throw new TRPCError({ code: "NOT_FOUND", message: "This menu is no longer available." });
@@ -933,6 +945,7 @@ export const appRouter = router({
       .input(z.object({ orderId: z.string().trim().min(6).max(24), phone: z.string().trim().min(8).max(20) }))
       .query(async ({ input }) => {
         const db = await database();
+        await ensureOrderTables(db);
         const order = await db.select({
           publicId: customerOrders.publicId, status: customerOrders.status,
           deliveryType: customerOrders.deliveryType, total: customerOrders.total,
@@ -950,6 +963,7 @@ export const appRouter = router({
     list: protectedProcedure.input(restaurantIdInput).query(async ({ ctx, input }) => {
       await owned(ctx.user.id, input.restaurantId);
       const db = await database();
+      await ensureOrderTables(db);
       const rows = await db.select().from(customerOrders)
         .where(eq(customerOrders.restaurantId, input.restaurantId))
         .orderBy(desc(customerOrders.createdAt)).limit(100);
@@ -964,6 +978,7 @@ export const appRouter = router({
       status: z.enum(["ACCEPTED", "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]),
     })).mutation(async ({ ctx, input }) => {
       const db = await database();
+      await ensureOrderTables(db);
       const rows = await db.select().from(customerOrders).where(eq(customerOrders.id, input.id)).limit(1);
       if (!rows[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found." });
       await owned(ctx.user.id, rows[0].restaurantId);
@@ -974,6 +989,7 @@ export const appRouter = router({
   delivery: router({
     queue: adminProcedure.query(async () => {
       const db = await database();
+      await ensureOrderTables(db);
       return db.select({
         id: customerOrders.id, publicId: customerOrders.publicId,
         restaurantId: customerOrders.restaurantId, restaurantName: restaurants.name,
