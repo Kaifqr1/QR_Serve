@@ -95,6 +95,7 @@
   }
 }
 @media (max-width: 767px) {
+  .qr-exploded-panel { animation: none !important; filter: none !important; }
   .qr-cinematic-hero { min-height:auto; padding-top:2.5rem; }
   .qr-cinematic-hero::after { display:none; }
   .qr-hero-stage { min-height:420px; transform:none; }
