@@ -339,7 +339,7 @@ export default function Home() {
 
         <section id="questions" className="qr-exploded-panel bg-[#e9ded0] py-20 text-[#201d19] sm:py-28">
           <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[0.76fr_1.24fr] lg:px-10">
-            <motion.div {...reveal()} className="lg:pr-12">
+            <motion.div className="lg:pr-12">
               <p className="eyebrow border-[#cbbbaa] text-[#7c6a58]">
                 Clear answers, before we begin
               </p>
@@ -360,18 +360,17 @@ export default function Home() {
             </motion.div>
 
             <motion.div
-              {...reveal(0.08)}
-              className="rounded-[2rem] border border-[#cbbbaa] bg-[#f8f3ea] p-2 shadow-[0_24px_65px_rgba(65,44,29,0.12)] sm:p-3"
+              className="min-w-0 rounded-[2rem] border border-[#cbbbaa] bg-[#f8f3ea] p-2 shadow-[0_24px_65px_rgba(65,44,29,0.12)] sm:p-3"
             >
               <Accordion type="single" collapsible className="w-full">
                 {faqItems.map((item, index) => (
                   <AccordionItem
                     key={item.question}
                     value={`faq-${index + 1}`}
-                    className="border-[#ded4c8] px-4 sm:px-6"
+                    className="min-w-0 border-[#ded4c8] px-3 sm:px-6"
                   >
-                    <AccordionTrigger className="py-6 font-display text-xl leading-tight tracking-[-0.02em] text-[#201d19] no-underline hover:no-underline sm:text-2xl">
-                      <span className="pr-4">{item.question}</span>
+                    <AccordionTrigger className="min-w-0 gap-3 py-5 text-left font-display text-lg leading-snug tracking-[-0.02em] text-[#201d19] no-underline hover:no-underline sm:py-6 sm:text-2xl">
+                      <span className="min-w-0 flex-1 whitespace-normal pr-2">{item.question}</span>
                     </AccordionTrigger>
                     <AccordionContent className="max-w-2xl pb-6 text-sm leading-7 text-[#6d655c] sm:text-base">
                       {item.answer}
