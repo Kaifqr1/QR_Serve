@@ -4,6 +4,8 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import {
   analyticsEvents,
+  customerOrders,
+  customerOrderItems,
   menuCategories,
   menuItems,
   ownerActivityEvents,
@@ -881,6 +883,121 @@ export const appRouter = router({
           .values({ restaurantId: restaurant[0].id, eventType: "QR_SCAN" });
         return { success: true } as const;
       }),
+    createOrder: publicProcedure
+      .input(z.object({
+        slug: z.string().trim().min(1).max(120),
+        customerName: z.string().trim().min(2).max(100),
+        phone: z.string().trim().regex(/^[0-9+()\\-\\s]{8,20}$/),
+        deliveryAddress: z.string().trim().min(5).max(500),
+        deliveryType: z.enum(["DELIVERY", "TAKEAWAY"]),
+        items: z.array(z.object({
+          menuItemId: z.number().int().positive(),
+          quantity: z.number().int().min(1).max(30),
+        })).min(1).max(40),
+      }))
+      .mutation(async ({ input }) => {
+        const db = await database();
+        const venue = await db.select({ id: restaurants.id })
+          .from(restaurants).where(eq(restaurants.slug, input.slug)).limit(1);
+        if (!venue[0]) throw new TRPCError({ code: "NOT_FOUND", message: "This menu is no longer available." });
+        const ids = [...new Set(input.items.map(item => item.menuItemId))];
+        const dishes = await db.select().from(menuItems).where(and(
+          eq(menuItems.restaurantId, venue[0].id),
+          eq(menuItems.isAvailable, true)
+        ));
+        const selected = dishes.filter(dish => ids.includes(dish.id));
+        if (selected.length !== ids.length) throw new TRPCError({ code: "BAD_REQUEST", message: "One or more dishes are no longer available. Refresh the menu and try again." });
+        const lines = input.items.map(line => {
+          const dish = selected.find(item => item.id === line.menuItemId)!;
+          return { menuItemId: dish.id, itemName: dish.name, unitPrice: Number(dish.price), quantity: line.quantity };
+        });
+        const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+        const deliveryFee = input.deliveryType === "DELIVERY" ? 40 : 0;
+        const total = subtotal + deliveryFee;
+        const publicId = nanoid(12).toUpperCase();
+        const inserted = await db.insert(customerOrders).values({
+          publicId, restaurantId: venue[0].id, customerName: input.customerName,
+          phone: input.phone, deliveryAddress: input.deliveryAddress,
+          deliveryType: input.deliveryType, subtotal: subtotal.toFixed(2),
+          deliveryFee: deliveryFee.toFixed(2), total: total.toFixed(2),
+          status: "PLACED", paymentStatus: "PAY_ON_DELIVERY",
+        });
+        const orderId = Number(inserted[0].insertId);
+        await db.insert(customerOrderItems).values(lines.map(line => ({
+          orderId, menuItemId: line.menuItemId, itemName: line.itemName,
+          unitPrice: line.unitPrice.toFixed(2), quantity: line.quantity,
+        })));
+        return { orderId: publicId, subtotal, deliveryFee, total, paymentStatus: "PAY_ON_DELIVERY" as const };
+      }),
+    trackOrder: publicProcedure
+      .input(z.object({ orderId: z.string().trim().min(6).max(24), phone: z.string().trim().min(8).max(20) }))
+      .query(async ({ input }) => {
+        const db = await database();
+        const order = await db.select({
+          publicId: customerOrders.publicId, status: customerOrders.status,
+          deliveryType: customerOrders.deliveryType, total: customerOrders.total,
+          riderName: customerOrders.riderName, riderPhone: customerOrders.riderPhone,
+          createdAt: customerOrders.createdAt,
+        }).from(customerOrders).where(and(
+          eq(customerOrders.publicId, input.orderId.toUpperCase()),
+          eq(customerOrders.phone, input.phone)
+        )).limit(1);
+        if (!order[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found. Check the order ID and phone number." });
+        return { ...order[0], total: Number(order[0].total) };
+      }),
+  }),
+  orders: router({
+    list: protectedProcedure.input(restaurantIdInput).query(async ({ ctx, input }) => {
+      await owned(ctx.user.id, input.restaurantId);
+      const db = await database();
+      const rows = await db.select().from(customerOrders)
+        .where(eq(customerOrders.restaurantId, input.restaurantId))
+        .orderBy(desc(customerOrders.createdAt)).limit(100);
+      return Promise.all(rows.map(async row => ({
+        ...row,
+        subtotal: Number(row.subtotal), deliveryFee: Number(row.deliveryFee), total: Number(row.total),
+        items: await db.select().from(customerOrderItems).where(eq(customerOrderItems.orderId, row.id)),
+      })));
+    }),
+    updateStatus: protectedProcedure.input(z.object({
+      id: z.number().int().positive(),
+      status: z.enum(["ACCEPTED", "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]),
+    })).mutation(async ({ ctx, input }) => {
+      const db = await database();
+      const rows = await db.select().from(customerOrders).where(eq(customerOrders.id, input.id)).limit(1);
+      if (!rows[0]) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found." });
+      await owned(ctx.user.id, rows[0].restaurantId);
+      await db.update(customerOrders).set({ status: input.status }).where(eq(customerOrders.id, input.id));
+      return { success: true as const };
+    }),
+  }),
+  delivery: router({
+    queue: adminProcedure.query(async () => {
+      const db = await database();
+      return db.select({
+        id: customerOrders.id, publicId: customerOrders.publicId,
+        restaurantId: customerOrders.restaurantId, restaurantName: restaurants.name,
+        customerName: customerOrders.customerName, phone: customerOrders.phone,
+        deliveryAddress: customerOrders.deliveryAddress, total: customerOrders.total,
+        status: customerOrders.status, riderName: customerOrders.riderName,
+        riderPhone: customerOrders.riderPhone, createdAt: customerOrders.createdAt,
+      }).from(customerOrders).innerJoin(restaurants, eq(customerOrders.restaurantId, restaurants.id))
+        .where(and(eq(customerOrders.deliveryType, "DELIVERY"), eq(customerOrders.status, "READY")))
+        .orderBy(asc(customerOrders.createdAt)).limit(100);
+    }),
+    assignRider: adminProcedure.input(z.object({
+      id: z.number().int().positive(), riderName: z.string().trim().min(2).max(100),
+      riderPhone: z.string().trim().min(8).max(20),
+    })).mutation(async ({ input }) => {
+      const db = await database();
+      const rows = await db.select().from(customerOrders).where(eq(customerOrders.id, input.id)).limit(1);
+      if (!rows[0] || rows[0].deliveryType !== "DELIVERY" || rows[0].status !== "READY")
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Only ready delivery orders can be assigned." });
+      await db.update(customerOrders).set({
+        riderName: input.riderName, riderPhone: input.riderPhone, status: "OUT_FOR_DELIVERY",
+      }).where(eq(customerOrders.id, input.id));
+      return { success: true as const };
+    }),
   }),
   analytics: router({
     summary: protectedProcedure
