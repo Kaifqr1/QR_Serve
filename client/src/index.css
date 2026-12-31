@@ -27,3 +27,82 @@
 .qr-print-card { background: var(--qr-paper); color: var(--qr-ink); isolation: isolate; }
 .qr-print-flourish { z-index: -1; background: var(--qr-flourish); }
 @media (prefers-reduced-motion: no-preference) { a, button, input, article { transition-duration: 180ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); } button:active { transform: scale(0.97); } }
+
+
+/* QRServe cinematic direction — landing page only */
+.qr-cinematic-hero {
+  isolation: isolate;
+  min-height: min(920px, 100svh);
+  padding-top: clamp(5rem, 10vh, 9rem);
+  padding-bottom: clamp(4rem, 8vh, 7rem);
+  perspective: 1500px;
+  background:
+    radial-gradient(ellipse at 78% 48%, rgba(237,87,57,.15), transparent 34%),
+    linear-gradient(115deg,#141210 0%,#1b1815 55%,#211a16 100%);
+}
+.qr-cinematic-hero::before {
+  content:""; position:absolute; z-index:-1; inset:-12%;
+  pointer-events:none;
+  background: radial-gradient(ellipse at 72% 42%,rgba(244,116,75,.19),transparent 30%),
+    linear-gradient(118deg,transparent 38%,rgba(255,210,166,.045) 52%,transparent 68%);
+  filter: blur(34px); opacity:.9;
+}
+.qr-cinematic-hero::after {
+  content:"QR / SERVE — THE MENU, REIMAGINED";
+  position:absolute; z-index:0; right:clamp(1.25rem,5vw,5rem); top:clamp(1.25rem,5vh,4rem);
+  color:rgba(248,243,234,.28); font:600 9px/1 "DM Sans",sans-serif;
+  letter-spacing:.28em; writing-mode:vertical-rl; pointer-events:none;
+}
+.qr-scene-copy { transform: translateZ(36px); }
+.qr-scene-title { text-wrap:balance; text-shadow:0 12px 48px rgba(0,0,0,.34); }
+.qr-hero-stage {
+  min-height:clamp(480px,66vh,720px);
+  border-radius:clamp(1.2rem,2.5vw,2.4rem);
+  transform:translate3d(0,0,0) rotateY(-3deg) rotateX(1deg);
+  transform-style:preserve-3d;
+  box-shadow:0 48px 120px rgba(0,0,0,.48), 0 0 90px rgba(237,87,57,.09);
+}
+.qr-hero-stage > img { transform:scale(1.08); filter:saturate(.78) brightness(.67) contrast(1.08); }
+.qr-hero-stage::before {
+  content:""; position:absolute; z-index:2; inset:0; pointer-events:none;
+  background:linear-gradient(110deg,rgba(12,10,9,.58),transparent 46%,rgba(12,10,9,.28)),
+    radial-gradient(ellipse at 60% 45%,transparent 20%,rgba(8,7,6,.5) 100%);
+}
+.qr-hero-stage::after {
+  content:"SCAN. CHOOSE. ENJOY."; position:absolute; z-index:3; right:1.5rem; top:50%;
+  transform:translateY(-50%); color:rgba(255,244,232,.72);
+  font:600 clamp(9px,1vw,12px)/1 "DM Sans",sans-serif; letter-spacing:.32em;
+  writing-mode:vertical-rl; text-shadow:0 2px 18px #000;
+}
+.qr-exploded-panel {
+  position:relative; isolation:isolate;
+  width:calc(100% - clamp(1.5rem,5vw,5rem)); max-width:1680px;
+  margin:clamp(2.5rem,6vw,6rem) auto;
+  border:1px solid rgba(116,98,80,.22);
+  border-radius:clamp(1.25rem,2vw,2rem);
+  box-shadow:0 30px 70px rgba(0,0,0,.14),0 3px 0 rgba(255,255,255,.06) inset;
+  transform:perspective(1400px) rotateX(.45deg) translateZ(0);
+  transform-style:preserve-3d;
+}
+.qr-exploded-panel:nth-of-type(even) { transform:perspective(1400px) rotateX(-.35deg) translateX(7px); }
+.qr-exploded-panel:nth-of-type(odd) { transform:perspective(1400px) rotateX(.35deg) translateX(-7px); }
+.qr-exploded-panel > div { position:relative; }
+@supports (animation-timeline: view()) {
+  .qr-exploded-panel { animation:qr-scroll-camera linear both; animation-timeline:view(); animation-range:entry 0% exit 100%; }
+  @keyframes qr-scroll-camera {
+    from { transform:perspective(1400px) translate3d(0,54px,-50px) rotateX(1.8deg) scale(.985); filter:blur(2px); }
+    to { transform:perspective(1400px) translate3d(0,0,0) rotateX(0) scale(1); filter:blur(0); }
+  }
+}
+@media (max-width: 767px) {
+  .qr-cinematic-hero { min-height:auto; padding-top:2.5rem; }
+  .qr-cinematic-hero::after { display:none; }
+  .qr-hero-stage { min-height:420px; transform:none; }
+  .qr-exploded-panel,.qr-exploded-panel:nth-of-type(even),.qr-exploded-panel:nth-of-type(odd) {
+    width:calc(100% - 1.25rem); margin:1.5rem auto; transform:none; border-radius:1.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qr-exploded-panel { animation:none!important; transform:none!important; }
+  .qr-hero-stage,.qr-hero-stage > img { transform:none!important; }
+}
