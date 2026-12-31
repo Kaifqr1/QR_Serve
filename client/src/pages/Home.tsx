@@ -129,16 +129,16 @@ export default function Home() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-7xl gap-12 px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[0.92fr_1.08fr] lg:px-10 lg:pb-28 lg:pt-20">
+        <section className="qr-cinematic-hero relative grid min-h-[92svh] w-full max-w-none gap-12 overflow-hidden px-5 pb-20 pt-12 sm:px-8 lg:grid-cols-[0.92fr_1.08fr] lg:px-[max(4rem,calc((100vw-80rem)/2))] lg:pb-28 lg:pt-20">
           <motion.div
             {...reveal()}
-            className="relative z-10 flex flex-col justify-center"
+            className="qr-scene-copy relative z-10 flex flex-col justify-center"
           >
             <div className="eyebrow mb-6 w-fit border-[#554c43] text-[#d8ccbb]">
               <Sparkles className="mr-2 h-3.5 w-3.5 text-[#ed5739]" />
               Local setup. Real service.
             </div>
-            <h1 className="font-display max-w-2xl text-5xl leading-[0.93] tracking-[-0.055em] sm:text-6xl lg:text-8xl">
+            <h1 className="qr-scene-title font-display max-w-2xl text-5xl leading-[0.93] tracking-[-0.055em] sm:text-6xl lg:text-8xl">
               Your digital menu,
               <br />
               <em className="text-[#ed5739]">set up properly</em>
@@ -186,7 +186,7 @@ export default function Home() {
 
           <motion.div
             {...reveal(0.12, 18)}
-            className="relative min-h-[430px] overflow-hidden rounded-[2.2rem] border border-white/10 bg-[#292520] shadow-[0_30px_90px_rgba(0,0,0,0.32)] sm:min-h-[540px]"
+            className="qr-hero-stage relative min-h-[430px] overflow-hidden rounded-[2.2rem] border border-white/10 bg-[#292520] shadow-[0_30px_90px_rgba(0,0,0,0.32)] sm:min-h-[540px]"
           >
             {!heroImageFailed ? (
               <img
@@ -236,7 +236,7 @@ export default function Home() {
 
         <section
           id="how-it-works"
-          className="border-y border-[#322e29] bg-[#211f1c] py-20"
+          className="qr-exploded-panel border-y border-[#322e29] bg-[#211f1c] py-20"
         >
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <motion.div {...reveal()} className="max-w-2xl">
@@ -278,7 +278,7 @@ export default function Home() {
 
         <section
           id="built-for-service"
-          className="bg-[#f6f2eb] py-20 text-[#201d19]"
+          className="qr-exploded-panel bg-[#f6f2eb] py-20 text-[#201d19]"
         >
           <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[0.82fr_1.18fr] lg:px-10">
             <motion.div {...reveal()}>
@@ -337,7 +337,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="questions" className="bg-[#e9ded0] py-20 text-[#201d19] sm:py-28">
+        <section id="questions" className="qr-exploded-panel bg-[#e9ded0] py-20 text-[#201d19] sm:py-28">
           <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[0.76fr_1.24fr] lg:px-10">
             <motion.div {...reveal()} className="lg:pr-12">
               <p className="eyebrow border-[#cbbbaa] text-[#7c6a58]">
