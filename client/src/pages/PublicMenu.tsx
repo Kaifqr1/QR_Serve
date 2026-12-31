@@ -73,6 +73,7 @@ export function GuestMenu({
     { enabled: Boolean(slug) && !initialMenu, retry: false }
   );
   const trackScan = trpc.public.trackScan.useMutation();
+  const placeOrder = trpc.public.createOrder.useMutation({ onSuccess: result => { setOrder([]); setOrderOpen(false); toast.success("Order " + result.orderId + " placed. Pay on delivery."); }, onError: error => toast.error(error.message) });
   const publicMenu: PublicMenuData | undefined = initialMenu ?? menu.data;
   const orderCount = guestOrderItemCount(order);
   const orderTotal = guestOrderTotal(order);
@@ -398,6 +399,10 @@ export function GuestMenu({
         total={orderTotal}
         onQuantityChange={setQuantity}
         onClear={() => setOrder([])}
+        slug={slug}
+        demo={demo}
+        submitting={placeOrder.isPending}
+        onCheckout={details => placeOrder.mutate({ slug, ...details, items: order.map(item => ({ menuItemId: item.id, quantity: item.quantity })) })}
       />
       <footer className="mt-12 border-t border-[#e5ddd2] px-5 py-8 text-center text-xs text-[#8b8176]">
         {demo
@@ -530,6 +535,10 @@ function OrderSheet({
   total,
   onQuantityChange,
   onClear,
+  slug,
+  demo,
+  submitting,
+  onCheckout,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -537,7 +546,16 @@ function OrderSheet({
   total: number;
   onQuantityChange: (dishId: number, quantity: number) => void;
   onClear: () => void;
+  slug: string;
+  demo: boolean;
+  submitting: boolean;
+  onCheckout: (details: { customerName: string; phone: string; deliveryAddress: string; deliveryType: "DELIVERY" | "TAKEAWAY" }) => void;
 }) {
+  const [customerName, setCustomerName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryType, setDeliveryType] = useState<"DELIVERY" | "TAKEAWAY">("DELIVERY");
+  const deliveryFee = deliveryType === "DELIVERY" ? 40 : 0;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -549,8 +567,7 @@ function OrderSheet({
             Your order list
           </SheetTitle>
           <SheetDescription className="leading-5 text-[#746b60]">
-            Keep track of the dishes you want. This list stays on this device
-            and does not send an order to the restaurant.
+Review your dishes, choose delivery or takeaway, and place your order.
           </SheetDescription>
         </SheetHeader>
         {order.length === 0 ? (
@@ -589,15 +606,27 @@ function OrderSheet({
             ))}
           </div>
         )}
-        <SheetFooter className="border-t border-[#e4dbd1] bg-[#f6f1e9] p-6">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-[#6b5f53]">
-              Estimated total
-            </span>
-            <span className="font-display text-3xl text-[#201d19]">
-              {formatPrice(total)}
-            </span>
+        {order.length > 0 && (
+          <div className="space-y-3 overflow-auto border-t border-[#e4dbd1] px-6 py-4">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#8b7560]">Delivery details</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setDeliveryType("DELIVERY")} className={"rounded-xl border px-3 py-3 text-sm font-semibold " + (deliveryType === "DELIVERY" ? "border-[#ed5739] bg-[#fff0e9]" : "border-[#ddd2c6] bg-white")}>Home delivery</button>
+              <button type="button" onClick={() => setDeliveryType("TAKEAWAY")} className={"rounded-xl border px-3 py-3 text-sm font-semibold " + (deliveryType === "TAKEAWAY" ? "border-[#ed5739] bg-[#fff0e9]" : "border-[#ddd2c6] bg-white")}>Takeaway</button>
+            </div>
+            <input value={customerName} onChange={event => setCustomerName(event.target.value)} placeholder="Your name" maxLength={100} className="h-11 w-full rounded-xl border border-[#d8cec2] bg-white px-3 text-sm" />
+            <input value={phone} onChange={event => setPhone(event.target.value)} placeholder="Phone number" maxLength={20} inputMode="tel" className="h-11 w-full rounded-xl border border-[#d8cec2] bg-white px-3 text-sm" />
+            {deliveryType === "DELIVERY" && <textarea value={deliveryAddress} onChange={event => setDeliveryAddress(event.target.value)} placeholder="Full delivery address" maxLength={500} rows={3} className="w-full rounded-xl border border-[#d8cec2] bg-white px-3 py-2 text-sm" />}
+            <p className="text-xs text-[#806f5d]">Shared QRServe delivery network · Flat delivery fee ₹40. Takeaway has no delivery fee.</p>
           </div>
+        )}
+        <SheetFooter className="border-t border-[#e4dbd1] bg-[#f6f1e9] p-6">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm"><span className="text-[#6b5f53]">Food subtotal</span><span>{formatPrice(total)}</span></div>
+            <div className="flex items-center justify-between text-sm"><span className="text-[#6b5f53]">Delivery fee</span><span>{formatPrice(deliveryFee)}</span></div>
+            <div className="flex items-center justify-between border-t border-[#ded3c5] pt-2"><span className="text-sm font-semibold text-[#6b5f53]">Total</span><span className="font-display text-3xl text-[#201d19]">{formatPrice(total + deliveryFee)}</span></div>
+          </div>
+          {!demo && order.length > 0 && <button disabled={submitting || customerName.trim().length < 2 || phone.trim().length < 8 || (deliveryType === "DELIVERY" && deliveryAddress.trim().length < 5)} onClick={() => onCheckout({ customerName: customerName.trim(), phone: phone.trim(), deliveryAddress: deliveryType === "DELIVERY" ? deliveryAddress.trim() : "Restaurant pickup", deliveryType })} className="mt-3 h-12 w-full rounded-xl bg-[#ed5739] px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{submitting ? "Placing order…" : "Place order · Pay on delivery"}</button>}
+          {demo && <p className="text-xs text-[#8a5543]">Demo menu only — orders cannot be submitted.</p>}
           {order.length > 0 && (
             <button
               onClick={onClear}
@@ -609,7 +638,7 @@ function OrderSheet({
           )}
           <p className="mt-2 flex gap-2 text-xs leading-5 text-[#806f5d]">
             <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2e6b57]" />
-            Your choices are saved privately in this browser.
+            Order payment is collected on delivery. Online payment is not enabled yet.
           </p>
         </SheetFooter>
       </SheetContent>
