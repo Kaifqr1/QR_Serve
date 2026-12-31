@@ -6,6 +6,7 @@ import DemoMenu from "@/pages/DemoMenu";
 import Home from "@/pages/Home";
 import MenuBuilder from "@/pages/MenuBuilder";
 import NotFound from "@/pages/NotFound";
+import Orders from "@/pages/Orders";
 import PublicMenu from "@/pages/PublicMenu";
 import QRStudio from "@/pages/QRStudio";
 import Restaurants from "@/pages/Restaurants";
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/sign-in" component={SignIn} />
       <Route path="/app" component={Dashboard} />
       <Route path="/app/activity" component={ActivityMonitor} />
+      <Route path="/app/orders/:id" component={Orders} />
       <Route path="/app/restaurants" component={Restaurants} />
       <Route path="/app/menu/:id" component={MenuBuilder} />
       <Route path="/app/qr/:id" component={QRStudio} />
